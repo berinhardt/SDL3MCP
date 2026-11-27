@@ -262,6 +262,16 @@ if(SDL3MCP_LIBRARY_TESTS)
             --source "${PROJECT_SOURCE_DIR}"
             --build "${PROJECT_BINARY_DIR}"
         )
+        # SDL's public include directories are a CMake usage requirement on
+        # SDL3::Headers; a vendored SDL has no installed sdl3.pc. Expand the
+        # build interface into a file the check reads, so the examples compile
+        # against the same headers this configure uses.
+        set(sdl3mcp_readme_sdl_includes
+            "${CMAKE_CURRENT_BINARY_DIR}/readme_check_sdl_includes.txt")
+        file(GENERATE OUTPUT "${sdl3mcp_readme_sdl_includes}"
+             CONTENT "$<JOIN:$<TARGET_PROPERTY:SDL3::Headers,INTERFACE_INCLUDE_DIRECTORIES>,\n>\n")
+        list(APPEND sdl3mcp_readme_arguments
+            --sdl-include-file "${sdl3mcp_readme_sdl_includes}")
         if(TARGET sdl3mcp)
             list(APPEND sdl3mcp_readme_arguments --tools $<TARGET_FILE:sdl3mcp>)
         endif()

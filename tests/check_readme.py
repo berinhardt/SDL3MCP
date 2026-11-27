@@ -4,8 +4,9 @@
 The README is the user-facing contract, so drift in a schema, a run command, or
 the loop order is a bug. The checks are deliberately mechanical:
 
-- both complete C examples compile with ``gcc -std=c11 -fsyntax-only`` and call
-  ``SDL3MCP_AppIterate`` after ``SDL_RenderPresent``;
+- both complete C examples compile with ``gcc -std=c11 -fsyntax-only`` against
+  the SDL include directories CMake supplies, and call ``SDL3MCP_AppIterate``
+  after ``SDL_RenderPresent``;
 - every fenced ``json`` block parses;
 - the README documents exactly the four application tools, and the library's
   ``sdl_input`` and ``sdl_capture`` carry no ``timeout_ms`` while the Handler's
@@ -220,20 +221,26 @@ def load_tool_catalog(helper: Path | None, targets: Path | None,
     return catalog
 
 
-def sdl_cflags(failures: list[str]) -> list[str]:
-    pkg_config = shutil.which("pkg-config")
-    if pkg_config is None:
+def sdl_cflags(include_file: Path, failures: list[str]) -> list[str]:
+    """The SDL include directories CMake wrote for SDL3::Headers."""
+    try:
+        include_dirs = [
+            line.strip()
+            for line in include_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    except OSError as error:
+        failures.append(
+            f"cannot read SDL include directories from {include_file}: {error}")
         return []
-    result = subprocess.run([pkg_config, "--cflags", "sdl3"],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
-        failures.append("pkg-config --cflags sdl3 failed; install SDL3's pkg-config file")
+    if not include_dirs:
+        failures.append(f"SDL include directory file {include_file} is empty")
         return []
-    return result.stdout.split()
+    return [f"-I{include_dir}" for include_dir in include_dirs]
 
 
 def compile_examples(blocks: list[str], source: Path, build: Path,
-                     failures: list[str]) -> None:
+                     sdl_include_file: Path, failures: list[str]) -> None:
     compiler = shutil.which("gcc")
     if compiler is None:
         failures.append("gcc is required to compile the README examples")
@@ -245,7 +252,7 @@ def compile_examples(blocks: list[str], source: Path, build: Path,
             failures.append(f"missing include directory {include_dir}; configure the build first")
             return
 
-    cflags = sdl_cflags(failures)
+    cflags = sdl_cflags(sdl_include_file, failures)
 
     for index, block in enumerate(blocks, start=1):
         with tempfile.TemporaryDirectory() as temporary:
@@ -614,6 +621,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="repository source directory")
     parser.add_argument("--build", required=True, type=Path,
                         help="CMake build directory with generated headers")
+    parser.add_argument("--sdl-include-file", required=True, type=Path,
+                        help="file of SDL include directories written by CMake")
     parser.add_argument("--tools", type=Path,
                         help="Handler binary whose --dump-tools prints the catalog")
     parser.add_argument("--targets", type=Path,
@@ -669,7 +678,8 @@ def main(argv: list[str] | None = None) -> int:
     if quick_start is not None:
         check_quick_start(quick_start, failures)
 
-    compile_examples(complete_examples, arguments.source, arguments.build, failures)
+    compile_examples(complete_examples, arguments.source, arguments.build,
+                     arguments.sdl_include_file, failures)
 
     if failures:
         print("README check failed:", file=sys.stderr)

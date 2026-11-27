@@ -231,11 +231,20 @@ struct WebRoot {
 }  // namespace
 
 TEST_CASE("the web launch plan is the three documented commands") {
+   TempPath python;
+   TempPath websocat;
+   TempPath browser;
+   writeFile(python.path, "#!/bin/sh\n");
+   writeFile(websocat.path, "#!/bin/sh\n");
+   writeFile(browser.path, "#!/bin/sh\n");
+   makeExecutable(python.path);
+   makeExecutable(websocat.path);
+
    sdl3mcp::WebLaunchOptions options;
    options.pageRoot = "/srv/page root";
-   options.python = "/usr/bin/python3";
-   options.websocat = "/usr/bin/websocat";
-   options.browser = "/usr/bin/firefox";
+   options.python = python.path;
+   options.websocat = websocat.path;
+   options.browser = browser.path;
    options.handlerEndpoint = "127.0.0.1:7777";
    options.profileDir = "/tmp/sdl3mcp-web-abc123";
    options.pagePort = 18080;
@@ -246,13 +255,13 @@ TEST_CASE("the web launch plan is the three documented commands") {
    REQUIRE(plan->size() == 3);
 
    const std::vector<std::string> expectedPage{
-       "/usr/bin/python3", "-m", "http.server", "18080",
+       python.path, "-m", "http.server", "18080",
        "--bind", "127.0.0.1", "--directory", "/srv/page root"};
    const std::vector<std::string> expectedBridge{
-       "/usr/bin/websocat", "--binary", "ws-l:127.0.0.1:18081",
+       websocat.path, "--binary", "ws-l:127.0.0.1:18081",
        "tcp:127.0.0.1:7777"};
    const std::vector<std::string> expectedBrowser{
-       "/usr/bin/firefox", "--no-remote", "--new-instance",
+       browser.path, "--no-remote", "--new-instance",
        "--profile", "/tmp/sdl3mcp-web-abc123", "--width", "1280",
        "--height", "800",
        "http://127.0.0.1:18080/index.html?mcp=127.0.0.1:18081"};

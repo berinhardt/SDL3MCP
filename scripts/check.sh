@@ -1,9 +1,8 @@
 #!/bin/sh
 # The mechanical gate for SDL3MCP: file size, formatting, build, tests.
 #
-# scripts/hooks/pre-commit runs this on every commit, and scripts/install-hooks.sh
-# points a fresh clone at that hook. The build tree is reused, so a commit pays
-# only for what changed.
+# Run it by hand from the repository root before a commit. The build tree is
+# reused, so a second run pays only for what changed.
 #
 # Environment:
 #   SDL3MCP_CHECK_BUILD_DIR  build tree, default build/check, relative to the
